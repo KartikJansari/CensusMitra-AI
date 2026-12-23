@@ -16,6 +16,7 @@ import {
 import { DEMOGRAPHIC_STATS_2027 } from '../data/censusData';
 import { RenderChartBlock } from './RenderChartBlock';
 import { LanguageCode } from '../types/census';
+import { getTranslations } from '../i18n/translations';
 
 interface AnalyticsDashboardProps {
   selectedLanguage: LanguageCode;
@@ -23,8 +24,10 @@ interface AnalyticsDashboardProps {
 }
 
 export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
+  selectedLanguage,
   onAskCensusMitra,
 }) => {
+  const t = getTranslations(selectedLanguage);
   const [activeChartTab, setActiveChartTab] = useState<'age' | 'literacy' | 'amenities' | 'sexRatio'>('age');
   const stats = DEMOGRAPHIC_STATS_2027;
 
@@ -59,23 +62,24 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
           <div className="flex items-center gap-2 mb-1">
             <BarChart2 className="w-4 h-4 text-sky-400" />
             <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-              Official Statistical Modeling & Visualizer
+              {t.anEyebrow}
             </span>
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-            India Digital Census 2027: Demographic & Amenities Intelligence
+            {t.anTitle}
           </h2>
           <p className="text-xs text-slate-300 max-w-2xl mt-1">
-            Comparative analysis of India's demographic transition, urbanization, human development indicators, and housing amenities (2011 Actual vs 2027 Projections).
+            {t.anDesc}
           </p>
         </div>
 
         <button
+          type="button"
           onClick={downloadReportJson}
           className="flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer self-start md:self-auto"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>Export Projections Data</span>
+          <span>{t.anExportBtn}</span>
         </button>
       </div>
 
@@ -83,7 +87,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Projected Population
+            {t.anPopLabel}
           </span>
           <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
             {stats.overview.projectedPopulation2027}
@@ -96,7 +100,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
 
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Projected Sex Ratio
+            {t.anSexRatioLabel}
           </span>
           <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
             {stats.overview.projectedSexRatio2027} <span className="text-xs text-slate-500 font-normal">/1000 M</span>
@@ -109,7 +113,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
 
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Estimated Literacy
+            {t.anLiteracyLabel}
           </span>
           <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
             {stats.overview.projectedLiteracyRate2027}%
@@ -122,7 +126,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
 
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Digital Connectivity
+            {t.anConnectivityLabel}
           </span>
           <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
             {stats.overview.digitalConnectivity2027}%
@@ -135,7 +139,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
 
         <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs col-span-2 sm:col-span-1">
           <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-            Clean Cooking Fuel
+            {t.anCookingFuelLabel}
           </span>
           <div className="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
             {stats.overview.cleanCookingFuelAccess2027}%
@@ -153,6 +157,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
+              type="button"
               onClick={() => setActiveChartTab('age')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeChartTab === 'age'
@@ -160,10 +165,11 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
               }`}
             >
-              Age Distribution & Youth Dividend
+              {t.anTabAge}
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveChartTab('literacy')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeChartTab === 'literacy'
@@ -171,10 +177,11 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
               }`}
             >
-              Literacy Trajectory (1991–2027)
+              {t.anTabLiteracy}
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveChartTab('amenities')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeChartTab === 'amenities'
@@ -182,10 +189,11 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
               }`}
             >
-              Housing Amenities (2011 vs 2027)
+              {t.anTabAmenities}
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveChartTab('sexRatio')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeChartTab === 'sexRatio'
@@ -193,16 +201,17 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
               }`}
             >
-              Top States Sex Ratio
+              {t.anTabSexRatio}
             </button>
           </div>
 
           <button
+            type="button"
             onClick={() => onAskCensusMitra(`Explain the key insights and policy implications of India's 2027 ${activeChartTab} census data.`)}
             className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
           >
             <MessageSquare className="w-3.5 h-3.5" />
-            <span>Ask AI to Analyze this Chart</span>
+            <span>{t.anAskChart}</span>
           </button>
         </div>
 
@@ -215,18 +224,12 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700 space-y-2">
           <div className="font-bold text-slate-900 flex items-center gap-1.5">
             <Info className="w-4 h-4 text-sky-600" />
-            <span>Key Demographic Insights for Policy Planning:</span>
+            <span>{t.anInsightsTitle}</span>
           </div>
           <ul className="space-y-1.5 list-disc list-inside text-slate-600">
-            <li>
-              <strong>Demographic Dividend Window:</strong> 65.6% of India’s population is concentrated in the working-age bracket (15–59 years), reaching its demographic peak.
-            </li>
-            <li>
-              <strong>Narrowing Gender Literacy Gap:</strong> The male-female literacy differential is projected to decline from 16.3% in 2011 to 10.8% in 2027.
-            </li>
-            <li>
-              <strong>Digital First Infrastructure:</strong> Over 84% of households now possess internet access, enabling the fastest and most secure Digital Self-Enumeration in Indian history.
-            </li>
+            <li>{t.anInsight1}</li>
+            <li>{t.anInsight2}</li>
+            <li>{t.anInsight3}</li>
           </ul>
         </div>
       </div>

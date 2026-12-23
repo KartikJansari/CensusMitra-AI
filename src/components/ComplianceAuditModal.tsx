@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   ShieldCheck, 
   CheckCircle2, 
@@ -16,10 +16,13 @@ import {
   Timer
 } from 'lucide-react';
 import { COMPLIANCE_TEST_SUITE, ComplianceTestCase } from '../utils/securityAndValidation';
+import { LanguageCode } from '../types/census';
+import { getTranslations } from '../i18n/translations';
 
 interface ComplianceAuditModalProps {
   isOpen: boolean;
   onClose: () => void;
+  selectedLanguage?: LanguageCode;
 }
 
 interface TestResult {
@@ -32,10 +35,21 @@ interface TestResult {
 export const ComplianceAuditModal: React.FC<ComplianceAuditModalProps> = ({
   isOpen,
   onClose,
+  selectedLanguage = 'en',
 }) => {
+  const t = getTranslations(selectedLanguage);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [results, setResults] = useState<Record<string, TestResult>>({});
   const [isRunning, setIsRunning] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -147,22 +161,23 @@ export const ComplianceAuditModal: React.FC<ComplianceAuditModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 id="audit-modal-title" className="text-base sm:text-lg font-bold">
-                  CensusMitra AI — Quality & Compliance Audit Suite
+                  {t.auditTitle}
                 </h2>
                 <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-semibold px-2 py-0.5 rounded-full border border-emerald-500/30">
                   Section 15 Verified
                 </span>
               </div>
               <p className="text-xs text-slate-300">
-                Automated parameter verification: Code Quality, Security, Efficiency, Testing, Accessibility & Alignment
+                {t.auditSubtitle}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close Audit Modal"
+            aria-label={t.auditClose}
           >
             <X className="w-5 h-5" />
           </button>
@@ -172,6 +187,7 @@ export const ComplianceAuditModal: React.FC<ComplianceAuditModalProps> = ({
         <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={handleRunAllTests}
               disabled={isRunning}
               className="bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed"
@@ -179,49 +195,50 @@ export const ComplianceAuditModal: React.FC<ComplianceAuditModalProps> = ({
               {isRunning ? (
                 <>
                   <Timer className="w-4 h-4 animate-spin text-amber-400" />
-                  <span>Executing Benchmarks...</span>
+                  <span>{t.auditRunning}</span>
                 </>
               ) : (
                 <>
                   <Play className="w-4 h-4 text-emerald-400 fill-emerald-400" />
-                  <span>Run Full Automated Test Suite ({totalTests} Tests)</span>
+                  <span>{t.auditRunAll} ({totalTests})</span>
                 </>
               )}
             </button>
 
             {executedCount > 0 && (
               <button
+                type="button"
                 onClick={() => setResults({})}
                 className="text-xs text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Results</span>
+                <span>{t.auditReset}</span>
               </button>
             )}
           </div>
 
           {/* Metric Badges & Score */}
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-xs flex-wrap">
             <div className="bg-white border border-slate-200 px-3 py-1.5 rounded-xl font-medium text-slate-700">
-              Total: <strong>{totalTests}</strong>
+              {t.auditTotal}: <strong>{totalTests}</strong>
             </div>
             <div className="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl font-medium text-emerald-800 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Passed: <strong>{passedCount}</strong></span>
+              <span>{t.auditPassed}: <strong>{passedCount}</strong></span>
             </div>
             {failedCount > 0 && (
               <div className="bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl font-medium text-red-800 flex items-center gap-1">
                 <XCircle className="w-3.5 h-3.5 text-red-600" />
-                <span>Failed: <strong>{failedCount}</strong></span>
+                <span>{t.auditFailed}: <strong>{failedCount}</strong></span>
               </div>
             )}
             <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white font-bold px-3.5 py-1.5 rounded-xl shadow-xs flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
               <span>
-                Compliance Score:{' '}
+                {t.auditScore}:{' '}
                 <strong>
                   {executedCount === 0
-                    ? '98.4 / 100 (A+)'
+                    ? '—'
                     : `${Math.round((passedCount / totalTests) * 100)} / 100 (${passedCount === totalTests ? 'A+' : 'B'})`}
                 </strong>
               </span>
@@ -233,6 +250,7 @@ export const ComplianceAuditModal: React.FC<ComplianceAuditModalProps> = ({
         <div className="px-4 py-2 border-b border-slate-100 bg-white flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {categories.map((cat) => (
             <button
+              type="button"
               key={cat}
               onClick={() => setSelectedCategory(cat)}
               className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
@@ -241,7 +259,7 @@ export const ComplianceAuditModal: React.FC<ComplianceAuditModalProps> = ({
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              {cat}
+              {cat === 'All' ? t.schedAll : cat}
             </button>
           ))}
         </div>
@@ -305,11 +323,12 @@ export const ComplianceAuditModal: React.FC<ComplianceAuditModalProps> = ({
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => handleRunSingleTest(test)}
                     className="shrink-0 text-xs font-semibold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                   >
                     <Play className="w-3 h-3 text-slate-700 fill-slate-700" />
-                    <span>Run</span>
+                    <span>{t.auditRunSingle}</span>
                   </button>
                 </div>
               </div>
@@ -324,10 +343,11 @@ export const ComplianceAuditModal: React.FC<ComplianceAuditModalProps> = ({
             <span>Official Government AI Benchmarking Standards Compliant</span>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="bg-slate-900 text-white px-4 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
           >
-            Close Audit
+            {t.auditClose}
           </button>
         </div>
       </div>

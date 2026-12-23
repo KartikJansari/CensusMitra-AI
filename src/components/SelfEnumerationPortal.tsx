@@ -37,6 +37,7 @@ import {
   calculateAgeFromDob, 
   generateCensusDigitalHash 
 } from '../utils/securityAndValidation';
+import { getTranslations } from '../i18n/translations';
 
 interface SelfEnumerationPortalProps {
   selectedLanguage: LanguageCode;
@@ -90,27 +91,30 @@ const INITIAL_MEMBER: HouseholdMember = {
   migrationReason: 'Birth Place',
 };
 
+const createFreshRecord = (): SelfEnumerationRecord => ({
+  id: `rec-${Date.now()}`,
+  referenceNumber: `CEN-2027-IND-${Math.floor(100000 + Math.random() * 900000)}`,
+  state: 'Maharashtra',
+  district: 'Mumbai Suburban',
+  subDistrictOrTehsil: 'Andheri',
+  townOrVillage: 'Mumbai (MCGM)',
+  wardOrBlockNumber: 'Ward K-West',
+  pincode: '400053',
+  headOfHouseholdName: '',
+  mobileNumber: '',
+  email: '',
+  phase1: { ...INITIAL_PHASE1 },
+  phase2Members: [{ ...INITIAL_MEMBER, id: `m-${Date.now()}` }],
+  submissionStatus: 'Draft',
+});
+
 export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
   selectedLanguage,
   onAskCensusMitra,
 }) => {
+  const t = getTranslations(selectedLanguage);
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const [record, setRecord] = useState<SelfEnumerationRecord>({
-    id: `rec-${Date.now()}`,
-    referenceNumber: `CEN-2027-IND-${Math.floor(100000 + Math.random() * 900000)}`,
-    state: 'Maharashtra',
-    district: 'Mumbai Suburban',
-    subDistrictOrTehsil: 'Andheri',
-    townOrVillage: 'Mumbai (MCGM)',
-    wardOrBlockNumber: 'Ward K-West',
-    pincode: '400053',
-    headOfHouseholdName: '',
-    mobileNumber: '',
-    email: '',
-    phase1: INITIAL_PHASE1,
-    phase2Members: [INITIAL_MEMBER],
-    submissionStatus: 'Draft',
-  });
+  const [record, setRecord] = useState<SelfEnumerationRecord>(createFreshRecord);
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [copiedRef, setCopiedRef] = useState(false);
@@ -119,9 +123,12 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
   const loadDemoData = () => {
     setRecord({
       ...SAMPLE_SAVED_RECORD,
+      phase1: { ...SAMPLE_SAVED_RECORD.phase1 },
+      phase2Members: SAMPLE_SAVED_RECORD.phase2Members.map((m) => ({ ...m })),
       id: `rec-${Date.now()}`,
       referenceNumber: `CEN-2027-IND-${Math.floor(100000 + Math.random() * 900000)}`,
     });
+    setValidationErrors([]);
     setCurrentStep(1);
   };
 
@@ -163,9 +170,10 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
 
   const handleRemoveMember = (id: string) => {
     if (record.phase2Members.length <= 1) {
-      alert('A household must have at least 1 member.');
+      setValidationErrors([t.seMinMemberWarning]);
       return;
     }
+    setValidationErrors([]);
     setRecord((prev) => ({
       ...prev,
       phase2Members: prev.phase2Members.filter((m) => m.id !== id),
@@ -265,7 +273,23 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
   };
 
   const copyRefNumber = () => {
-    navigator.clipboard?.writeText(record.referenceNumber);
+    const text = record.referenceNumber;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    } else {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        // Ignore clipboard errors in restricted iframes
+      }
+    }
     setCopiedRef(true);
     setTimeout(() => setCopiedRef(false), 2000);
   };
@@ -285,12 +309,19 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
   };
 
   const steps = [
-    { num: 1, title: 'Household Details', desc: 'Location & Identity' },
-    { num: 2, title: 'Phase 1: Housing', desc: 'Amenities & Assets' },
-    { num: 3, title: 'Phase 2: Population', desc: 'Member Demographics' },
-    { num: 4, title: 'AI Verification', desc: 'Cross-Rule Validation' },
-    { num: 5, title: 'Digital Census Slip', desc: 'Official QR & Receipt' },
+    { num: 1, title: t.seStep1Title, desc: t.seStep1Desc },
+    { num: 2, title: t.seStep2Title, desc: t.seStep2Desc },
+    { num: 3, title: t.seStep3Title, desc: t.seStep3Desc },
+    { num: 4, title: t.seStep4Title, desc: t.seStep4Desc },
+    { num: 5, title: t.seStep5Title, desc: t.seStep5Desc },
   ];
+
+  const headCount = record.phase2Members.filter((m) => m.relationshipToHead === 'Head of Household').length;
+  const hasChildLabourIssue = record.phase2Members.some(
+    (m) => m.age < 14 && m.economicActivity === 'Main Worker (>6 months)'
+  );
+  const hasValidRooms = record.phase1.numberOfDwellingRooms >= 1;
+  const hasAllChecksPassed = headCount === 1 && !hasChildLabourIssue && hasValidRooms;
 
   return (
     <div className="max-w-6xl mx-auto px-2 sm:px-4 py-4 space-y-6">
@@ -299,26 +330,27 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold tracking-wide border border-emerald-500/30">
-              National Digital Self-Enumeration Portal
+              {t.seBadge}
             </span>
             <span className="text-xs text-slate-400">Digital Census 2027</span>
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-            Official Self-Enumeration Questionnaire (Phase 1 & Phase 2)
+            {t.seTitle}
           </h2>
           <p className="text-xs text-slate-300 max-w-2xl mt-1">
-            Complete your household particulars online in 5 minutes. Obtain a verified QR-coded reference slip to show the visiting enumerator for 30-second rapid verification.
+            {t.seDesc}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
           <button
+            type="button"
             onClick={loadDemoData}
             className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3.5 py-2 rounded-xl text-xs transition-all shadow-xs cursor-pointer"
             title="Populate complete verified sample household"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Load Sample Data</span>
+            <span>{t.seLoadSample}</span>
           </button>
         </div>
       </div>
@@ -330,17 +362,22 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             const isCompleted = currentStep > s.num;
             const isCurrent = currentStep === s.num;
             return (
-              <div
+              <button
+                type="button"
                 key={s.num}
+                disabled={!(isCompleted || s.num < currentStep) && !isCurrent}
                 onClick={() => {
-                  if (isCompleted || s.num < currentStep) setCurrentStep(s.num);
+                  if (isCompleted || s.num < currentStep) {
+                    setValidationErrors([]);
+                    setCurrentStep(s.num);
+                  }
                 }}
-                className={`flex flex-col sm:flex-row items-center sm:items-start gap-2 p-2 rounded-lg transition-all cursor-pointer ${
+                className={`flex flex-col sm:flex-row items-center sm:items-start gap-2 p-2 rounded-lg transition-all text-left ${
                   isCurrent
-                    ? 'bg-slate-900 text-white shadow-xs'
+                    ? 'bg-slate-900 text-white shadow-xs cursor-default'
                     : isCompleted
-                    ? 'bg-emerald-50 text-emerald-950 hover:bg-emerald-100'
-                    : 'bg-slate-50 text-slate-400'
+                    ? 'bg-emerald-50 text-emerald-950 hover:bg-emerald-100 cursor-pointer'
+                    : 'bg-slate-50 text-slate-400 cursor-not-allowed'
                 }`}
               >
                 <div
@@ -360,7 +397,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
                     {s.desc}
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -371,7 +408,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
         <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl p-3 text-xs flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
           <div>
-            <span className="font-bold block mb-1">Please correct the following before proceeding:</span>
+            <span className="font-bold block mb-1">{t.seErrorHeading}</span>
             <ul className="list-disc list-inside space-y-0.5 text-red-700">
               {validationErrors.map((err, idx) => (
                 <li key={idx}>{err}</li>
@@ -388,24 +425,25 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             <div>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-amber-600" />
-                <span>Step 1: Household Identification & Location</span>
+                <span>{t.seStep1Heading}</span>
               </h3>
               <p className="text-xs text-slate-500">
                 Official geographical jurisdiction and primary respondent particulars
               </p>
             </div>
             <button
+              type="button"
               onClick={() => onAskCensusMitra('How do I find my Census House Number or Ward?')}
               className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5" />
-              <span>Need help?</span>
+              <span>{t.seNeedHelp}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">State / Union Territory *</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seStateLabel}</label>
               <select
                 value={record.state}
                 onChange={(e) => setRecord({ ...record, state: e.target.value })}
@@ -431,7 +469,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">District *</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seDistrictLabel}</label>
               <input
                 type="text"
                 value={record.district}
@@ -442,7 +480,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Sub-District / Tehsil / Taluka *</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seSubDistrictLabel}</label>
               <input
                 type="text"
                 value={record.subDistrictOrTehsil}
@@ -453,7 +491,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Town / Village *</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seTownLabel}</label>
               <input
                 type="text"
                 value={record.townOrVillage}
@@ -464,7 +502,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Ward / Enumeration Block No.</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seWardLabel}</label>
               <input
                 type="text"
                 value={record.wardOrBlockNumber}
@@ -475,7 +513,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Pincode (6 digits) *</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.sePincodeLabel}</label>
               <input
                 type="text"
                 maxLength={6}
@@ -489,10 +527,10 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
 
           {/* Respondent particulars */}
           <div className="pt-3 border-t border-slate-100">
-            <h4 className="text-xs font-bold text-slate-800 mb-3">Head of Household & Contact</h4>
+            <h4 className="text-xs font-bold text-slate-800 mb-3">{t.seHeadContactHeading}</h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Name of Head of Household *</label>
+                <label className="block font-semibold text-slate-700 mb-1">{t.seHeadNameLabel}</label>
                 <input
                   type="text"
                   value={record.headOfHouseholdName}
@@ -512,7 +550,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Mobile Number (for SMS confirmation) *</label>
+                <label className="block font-semibold text-slate-700 mb-1">{t.seMobileLabel}</label>
                 <input
                   type="tel"
                   maxLength={10}
@@ -524,7 +562,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Email ID (Optional)</label>
+                <label className="block font-semibold text-slate-700 mb-1">{t.seEmailLabel}</label>
                 <input
                   type="email"
                   value={record.email}
@@ -545,24 +583,53 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             <div>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Home className="w-4 h-4 text-emerald-600" />
-                <span>Step 2: Phase 1 — Housing Census & Household Amenities</span>
+                <span>{t.seStep2Heading}</span>
               </h3>
               <p className="text-xs text-slate-500">
                 Official questions on living conditions, building materials, sanitation, energy, and assets
               </p>
             </div>
             <button
+              type="button"
               onClick={() => onAskCensusMitra('What are the official categories for building materials in Phase 1?')}
               className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5" />
-              <span>Ask AI Guide</span>
+              <span>{t.seAskGuide}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Predominant Wall Material</label>
+              <label htmlFor="se-building-number" className="block font-semibold text-slate-700 mb-1">
+                {t.seBuildingNumber}
+              </label>
+              <input
+                id="se-building-number"
+                type="text"
+                value={record.phase1.buildingNumber}
+                onChange={(e) => handlePhase1Change('buildingNumber', e.target.value)}
+                placeholder="e.g. B-14, 102/A"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-800"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="se-census-house-number" className="block font-semibold text-slate-700 mb-1">
+                {t.seCensusHouseNumber}
+              </label>
+              <input
+                id="se-census-house-number"
+                type="text"
+                value={record.phase1.censusHouseNumber}
+                onChange={(e) => handlePhase1Change('censusHouseNumber', e.target.value)}
+                placeholder="e.g. 0042 (optional)"
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-800"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seWallMaterial}</label>
               <select
                 value={record.phase1.wallMaterial}
                 onChange={(e) => handlePhase1Change('wallMaterial', e.target.value)}
@@ -577,7 +644,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Predominant Roof Material</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seRoofMaterial}</label>
               <select
                 value={record.phase1.roofMaterial}
                 onChange={(e) => handlePhase1Change('roofMaterial', e.target.value)}
@@ -592,7 +659,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Ownership Status</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seOwnershipStatus}</label>
               <select
                 value={record.phase1.ownershipStatus}
                 onChange={(e) => handlePhase1Change('ownershipStatus', e.target.value)}
@@ -605,7 +672,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Major Source of Drinking Water</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seWaterSource}</label>
               <select
                 value={record.phase1.drinkingWaterSource}
                 onChange={(e) => handlePhase1Change('drinkingWaterSource', e.target.value)}
@@ -620,7 +687,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Main Source of Lighting</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seLightingSource}</label>
               <select
                 value={record.phase1.lightingSource}
                 onChange={(e) => handlePhase1Change('lightingSource', e.target.value)}
@@ -634,7 +701,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Access to Latrine Facility</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seLatrineFacility}</label>
               <select
                 value={record.phase1.latrineFacility}
                 onChange={(e) => handlePhase1Change('latrineFacility', e.target.value)}
@@ -649,7 +716,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Main Fuel Used for Cooking</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seCookingFuel}</label>
               <select
                 value={record.phase1.mainCookingFuel}
                 onChange={(e) => handlePhase1Change('mainCookingFuel', e.target.value)}
@@ -664,13 +731,13 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Number of Dwelling Rooms</label>
+              <label className="block font-semibold text-slate-700 mb-1">{t.seDwellingRooms}</label>
               <input
                 type="number"
                 min={1}
                 max={20}
                 value={record.phase1.numberOfDwellingRooms}
-                onChange={(e) => handlePhase1Change('numberOfDwellingRooms', parseInt(e.target.value) || 1)}
+                onChange={(e) => handlePhase1Change('numberOfDwellingRooms', Math.max(1, parseInt(e.target.value, 10) || 1))}
                 className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-xs"
               />
             </div>
@@ -678,7 +745,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
 
           {/* Household Assets Checklist */}
           <div className="pt-3 border-t border-slate-100">
-            <h4 className="text-xs font-bold text-slate-800 mb-2">Household Assets & Connectivity Checklist (Yes / No)</h4>
+            <h4 className="text-xs font-bold text-slate-800 mb-2">{t.seAssetsHeading}</h4>
             <p className="text-[11px] text-slate-500 mb-3">
               Used strictly for aggregated developmental planning. Zero tax or banking tracking.
             </p>
@@ -755,7 +822,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             <div>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-600" />
-                <span>Step 3: Phase 2 — Individual Population Enumeration</span>
+                <span>{t.seStep3Heading}</span>
               </h3>
               <p className="text-xs text-slate-500">
                 Demographic details of every resident member normally residing in the household
@@ -763,11 +830,12 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             </div>
 
             <button
+              type="button"
               onClick={handleAddMember}
               className="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Family Member</span>
+              <span>{t.seAddMember}</span>
             </button>
           </div>
 
@@ -792,6 +860,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
 
                   {record.phase2Members.length > 1 && (
                     <button
+                      type="button"
                       onClick={() => handleRemoveMember(member.id)}
                       className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-lg transition-colors cursor-pointer"
                       title="Remove member"
@@ -926,7 +995,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
             <div>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Sparkle className="w-4 h-4 text-amber-500" />
-                <span>Step 4: CensusMitra AI Verification & Cross-Rule Audit</span>
+                <span>{t.seStep4Heading}</span>
               </h3>
               <p className="text-xs text-slate-500">
                 Automated legal compliance, demographic consistency check, and hash generation
@@ -992,24 +1061,37 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-amber-950">CensusMitra AI Auditor Feedback</h4>
-                  <p className="text-[11px] text-amber-800">Zero logical discrepancies found</p>
+                  <p className="text-[11px] text-amber-800">
+                    {hasAllChecksPassed
+                      ? 'Zero logical discrepancies found'
+                      : 'Review the flagged rule(s) below before finalizing'}
+                  </p>
                 </div>
               </div>
 
               <div className="text-xs text-slate-700 space-y-2 leading-relaxed bg-white/80 p-3 rounded-lg border border-amber-100">
                 <p>
-                  ✅ <strong>Age-Occupation Logic:</strong> All recorded members pass age eligibility and schooling benchmarks.
+                  {hasChildLabourIssue ? '⚠️' : '✅'} <strong>Age-Occupation Logic:</strong>{' '}
+                  {hasChildLabourIssue
+                    ? 'A member under 14 is marked as Main Worker. Please review Step 3.'
+                    : 'All recorded members pass age eligibility and schooling benchmarks.'}
                 </p>
                 <p>
-                  ✅ <strong>Household Head Designation:</strong> Exactly one primary household respondent is configured.
+                  {headCount === 1 ? '✅' : '⚠️'} <strong>Household Head Designation:</strong>{' '}
+                  {headCount === 1
+                    ? 'Exactly one primary household respondent is configured.'
+                    : `Found ${headCount} member(s) marked as Head of Household.`}
                 </p>
                 <p>
-                  ✅ <strong>Digital Hash Readiness:</strong> Your questionnaire is ready to be encrypted into an offline verifiable QR code.
+                  {hasValidRooms ? '✅' : '⚠️'} <strong>Housing Room Count:</strong>{' '}
+                  {hasValidRooms
+                    ? `${record.phase1.numberOfDwellingRooms} dwelling room(s) recorded (Building #${record.phase1.buildingNumber || '—'}).`
+                    : 'Please enter at least 1 dwelling room in Step 2.'}
                 </p>
               </div>
 
               <div className="pt-2 text-[11px] text-slate-500">
-                Click <strong>"Finalize & Generate Digital Census Slip"</strong> below to obtain your official acknowledgment receipt.
+                Click <strong>"{t.seFinalize}"</strong> below to obtain your official acknowledgment receipt.
               </div>
             </div>
           </div>
@@ -1043,6 +1125,7 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
                 <div className="text-xl sm:text-2xl font-black text-slate-950 font-mono tracking-wider flex items-center gap-2 mt-0.5">
                   <span>{record.referenceNumber}</span>
                   <button
+                    type="button"
                     onClick={copyRefNumber}
                     className="p-1 hover:bg-slate-200 rounded text-slate-600 transition-colors cursor-pointer"
                     title="Copy Reference Number"
@@ -1132,33 +1215,34 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
           {/* Action buttons */}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
+              type="button"
               onClick={printReceipt}
               className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-xl text-xs transition-colors cursor-pointer shadow-xs"
             >
               <Printer className="w-4 h-4" />
-              <span>Print Acknowledgment Slip</span>
+              <span>{t.sePrintSlip}</span>
             </button>
 
             <button
+              type="button"
               onClick={downloadJsonReceipt}
               className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold px-4 py-2.5 rounded-xl text-xs transition-colors cursor-pointer border border-slate-300"
             >
               <Download className="w-4 h-4" />
-              <span>Download Digital Record (JSON)</span>
+              <span>{t.seDownloadJson}</span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
+                setValidationErrors([]);
                 setCurrentStep(1);
-                setRecord({
-                  ...record,
-                  referenceNumber: `CEN-2027-IND-${Math.floor(100000 + Math.random() * 900000)}`,
-                });
+                setRecord(createFreshRecord());
               }}
               className="flex items-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold px-4 py-2.5 rounded-xl text-xs transition-colors cursor-pointer border border-amber-200"
             >
               <Plus className="w-4 h-4" />
-              <span>Fill Another Household</span>
+              <span>{t.seFillAnother}</span>
             </button>
           </div>
         </div>
@@ -1168,19 +1252,21 @@ export const SelfEnumerationPortal: React.FC<SelfEnumerationPortalProps> = ({
       {currentStep < 5 && (
         <div className="flex items-center justify-between pt-4 border-t border-slate-200">
           <button
+            type="button"
             onClick={handlePrev}
             disabled={currentStep === 1}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Previous</span>
+            <span>{t.sePrevious}</span>
           </button>
 
           <button
+            type="button"
             onClick={handleNext}
             className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-sm transition-colors cursor-pointer"
           >
-            <span>{currentStep === 4 ? 'Finalize & Generate Digital Slip' : 'Save & Continue'}</span>
+            <span>{currentStep === 4 ? t.seFinalize : t.seSaveContinue}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

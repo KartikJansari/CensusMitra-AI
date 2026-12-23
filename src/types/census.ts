@@ -45,6 +45,9 @@ export interface ChatMessage {
   actionSteps?: string[];
   suggestedPrompts?: string[];
   isAudioPlaying?: boolean;
+  topic?: 'general' | 'census';
+  isError?: boolean;
+  retryQuery?: string;
 }
 
 export interface StateSchedule {

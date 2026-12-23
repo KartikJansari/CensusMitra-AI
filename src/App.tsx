@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
 import { ChatAssistant } from './components/ChatAssistant';
 import { SelfEnumerationPortal } from './components/SelfEnumerationPortal';
@@ -8,12 +8,36 @@ import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { ComplianceAuditModal } from './components/ComplianceAuditModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageCode } from './types/census';
-import { ShieldCheck, Lock, PhoneCall, Bot, Sparkles, Terminal } from 'lucide-react';
+import { getTranslations } from './i18n/translations';
+import { ShieldCheck, Lock, PhoneCall, Bot, Terminal } from 'lucide-react';
+
+const VALID_LANGUAGES: LanguageCode[] = ['en', 'hi', 'bn', 'mr', 'te', 'ta', 'gu', 'kn', 'ml', 'pa', 'or', 'as'];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'chat' | 'self-enum' | 'schedules' | 'fact-check' | 'analytics'>('chat');
-  const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode>('en');
+  const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode>(() => {
+    try {
+      const saved = window.localStorage.getItem('censusmitra_lang') as LanguageCode | null;
+      if (saved && VALID_LANGUAGES.includes(saved)) return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'en';
+  });
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
+
+  const t = getTranslations(selectedLanguage);
+
+  // Sync HTML lang attribute and persist user choice
+  useEffect(() => {
+    document.documentElement.lang = selectedLanguage;
+    try {
+      window.localStorage.setItem('censusmitra_lang', selectedLanguage);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [selectedLanguage]);
 
   // Keyboard accessibility listeners (Alt+1..5 for tabs, Alt+T for audit suite)
   useEffect(() => {
@@ -47,20 +71,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAuditModalOpen]);
 
-  const handleAskCensusMitra = (prompt: string) => {
+  const handleAskCensusMitra = useCallback((prompt: string) => {
+    const trimmed = prompt.trim();
+    if (!trimmed) return;
     setActiveTab('chat');
-    // Allow chat assistant to pick up the injected query
-    setTimeout(() => {
-      const input = document.getElementById('chat-user-input') as HTMLTextAreaElement | null;
-      if (input) {
-        input.value = prompt;
-        const sendBtn = document.getElementById('send-message-btn') as HTMLButtonElement | null;
-        if (sendBtn) {
-          sendBtn.click();
-        }
-      }
-    }, 150);
-  };
+    setPendingPrompt(trimmed);
+  }, []);
+
+  const handlePendingPromptConsumed = useCallback(() => {
+    setPendingPrompt(null);
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
@@ -69,7 +89,7 @@ export default function App() {
         href="#main-content" 
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-slate-900 focus:text-white focus:p-3 focus:rounded-xl focus:shadow-xl focus:outline-none"
       >
-        Skip to main content
+        {t.skipToMain}
       </a>
 
       {/* Top Navbar */}
@@ -94,6 +114,8 @@ export default function App() {
             <ChatAssistant
               selectedLanguage={selectedLanguage}
               onNavigateTab={setActiveTab}
+              pendingPrompt={pendingPrompt}
+              onPendingPromptConsumed={handlePendingPromptConsumed}
             />
           </div>
 
@@ -159,38 +181,35 @@ export default function App() {
               2027
             </div>
             <div>
-              <div className="font-bold text-slate-800">
-                भारत की 16वीं डिजिटल जनगणना 2027 | Census of India 2027
-              </div>
-              <div className="text-[11px] text-slate-500">
-                Office of the Registrar General & Census Commissioner • Ministry of Home Affairs, Govt. of India
-              </div>
+              <div className="font-bold text-slate-800">{t.footerTitle}</div>
+              <div className="text-[11px] text-slate-500">{t.footerSubtitle}</div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-4 text-slate-500 text-[11px]">
             <button
+              type="button"
               onClick={() => setIsAuditModalOpen(true)}
               className="flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer"
-              title="Launch Automated Audit Benchmark Suite"
+              title={t.auditSuiteFooter}
             >
               <Terminal className="w-3.5 h-3.5 text-amber-700" />
-              <span>Compliance & Quality Audit Suite (Alt+T)</span>
+              <span>{t.auditSuiteFooter}</span>
             </button>
 
             <div className="flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Census Act 1948 (Section 15 Confidentiality)</span>
+              <span>{t.confidentialAct}</span>
             </div>
 
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-              <span>DPDP Act 2023 Compliant</span>
+              <span>{t.dpdpCompliant}</span>
             </div>
 
             <div className="flex items-center gap-1.5 font-medium text-slate-700">
               <PhoneCall className="w-3.5 h-3.5 text-amber-600" />
-              <span>National Toll-Free: <strong>1800-11-2027</strong></span>
+              <span>{t.tollFree}: <strong>1800-11-2027</strong></span>
             </div>
           </div>
         </div>
@@ -199,13 +218,14 @@ export default function App() {
       {/* Floating Chat Quick-Access Button when on other tabs */}
       {activeTab !== 'chat' && (
         <button
+          type="button"
           onClick={() => setActiveTab('chat')}
           className="fixed bottom-6 right-6 z-40 bg-gradient-to-tr from-amber-600 to-orange-500 text-white p-3.5 rounded-full shadow-lg shadow-orange-500/30 hover:scale-105 transition-transform flex items-center gap-2 font-semibold text-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2"
-          title="Open CensusMitra AI Assistant"
-          aria-label="Open CensusMitra AI Assistant"
+          title={t.floatingAsk}
+          aria-label={t.floatingAsk}
         >
           <Bot className="w-5 h-5" />
-          <span className="hidden sm:inline">Ask CensusMitra AI</span>
+          <span className="hidden sm:inline">{t.floatingAsk}</span>
         </button>
       )}
 
@@ -213,6 +233,7 @@ export default function App() {
       <ComplianceAuditModal
         isOpen={isAuditModalOpen}
         onClose={() => setIsAuditModalOpen(false)}
+        selectedLanguage={selectedLanguage}
       />
     </div>
   );

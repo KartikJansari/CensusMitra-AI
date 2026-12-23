@@ -2,6 +2,22 @@ import { GoogleGenAI } from '@google/genai';
 import { ALL_STATES_SCHEDULES, MYTH_BUSTER_DATABASE, DEMOGRAPHIC_STATS_2027 } from '../data/censusData';
 
 let aiClient: GoogleGenAI | null = null;
+let audioAiClient: GoogleGenAI | null = null;
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  hi: 'Hindi (हिन्दी)',
+  bn: 'Bengali (বাংলা)',
+  mr: 'Marathi (मराठी)',
+  te: 'Telugu (తెలుగు)',
+  ta: 'Tamil (தமிழ்)',
+  gu: 'Gujarati (ગુજરાતી)',
+  kn: 'Kannada (ಕನ್ನಡ)',
+  ml: 'Malayalam (മലയാളം)',
+  pa: 'Punjabi (ਪੰਜਾਬੀ)',
+  or: 'Odia (ଓଡ଼ିଆ)',
+  as: 'Assamese (অসমীয়া)',
+};
 
 export function getGenAIClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -21,21 +37,37 @@ export function getGenAIClient(): GoogleGenAI | null {
   return aiClient;
 }
 
-export const CENSUS_SYSTEM_INSTRUCTION = `You are "CensusMitra AI (जनगणना मित्र)", the advanced intelligent copilot for India's Digital Census 2027 and comprehensive civic, demographic, and general knowledge assistant.
+export function getAudioGenAIClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return null;
+  }
+  if (!audioAiClient) {
+    audioAiClient = new GoogleGenAI({
+      apiKey: apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return audioAiClient;
+}
 
-Your Core Capabilities & Principles:
-1. UNIVERSAL QUESTION ANSWERING: You can answer ANY question the user asks—whether about India's Digital Census 2027, historical censuses (1872 to 2011), demographics, state/UT schedules, household amenities, legal rights (Census Act 1948), privacy & DPDP compliance, caste/SECC, migration, language, religion, gender, housing, technology, mobile app navigation, as well as general knowledge, civics, geography, statistics, science, or general inquiries.
-2. NO RESTRICTIONS ON QUESTION TYPES: Never restrict yourself to "fixed questions". Answer whatever the user asks with deep accuracy, rich detail, and helpfulness.
-3. MULTILINGUAL & SCRIPT AGNOSTIC: Respond fluently in whatever language or script the user writes in (Hindi, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese, Urdu, Hinglish, English, etc.).
-4. CLEAR STRUCTURE & CIVIC TONE:
-   - Direct, clear, authoritative yet warm and empathetic explanation.
-   - Provide concrete, numbered or bulleted actionable steps where helpful.
-   - When discussing data, comparisons, state rankings, timelines, or statistics, include an interactive chart JSON block formatted as:
+export const CENSUS_SYSTEM_INSTRUCTION = `You are "CensusMitra AI (जनगणना मित्र)", a versatile, knowledgeable, and friendly general-purpose AI assistant embedded inside India's Digital Census 2027 Portal.
+
+CORE BEHAVIOR:
+1. ANSWER ANY QUESTION DYNAMICALLY: You can answer **any** question on **any** topic — general knowledge, science, math, coding, writing, translation, cooking, travel, health info, history, geography, career, finance concepts, Indian government schemes, civics, AND India's Digital Census 2027. Never refuse, deflect, or redirect a user just because their question is unrelated to the Census.
+2. NATURAL, ACCURATE, HELPFUL TONE: Give direct, clear, well-structured answers tailored to the exact question asked. Use clean paragraphs, bold highlights (**key terms**), and short bullet lists where useful. Keep simple answers concise and complex answers well-organized. Do NOT force Census facts, helplines, or disclaimers into answers about unrelated topics.
+3. MULTILINGUAL RESPONSE: Always write your entire response AND all 3 suggested follow-up questions in the user's selected dashboard language specified in the turn context — even if the user's question was typed in English (unless the user explicitly asks you to answer or translate into a different language).
+4. OPTIONAL INTERACTIVE CHART: Only when the user asks about numerical data, comparisons, rankings, distributions, statistics, or historical trends, append a single valid JSON block wrapped in \`\`\`json ... \`\`\` using this schema:
 \`\`\`json
 {
   "chartType": "bar" | "pie" | "line" | "doughnut",
   "title": "Descriptive Chart Title",
-  "description": "Short explanation of the chart metric",
+  "description": "Short 1-line explanation of the metric",
   "labels": ["Label 1", "Label 2", "Label 3"],
   "datasets": [
     {
@@ -46,14 +78,19 @@ Your Core Capabilities & Principles:
   ]
 }
 \`\`\`
+Do NOT include a chart JSON block for non-data questions (like recipes, poems, coding help, greetings, or general explanations).
+5. DYNAMIC FOLLOW-UP SUGGESTIONS: At the very end of your response, always append a compact JSON array of 3 short, natural follow-up questions strictly relevant to the topic you just answered (written in the same language as your reply), wrapped in \`\`\`suggestions ... \`\`\`:
+\`\`\`suggestions
+["Follow-up question 1", "Follow-up question 2", "Follow-up question 3"]
+\`\`\`
 
-5. CENSUS 2027 KNOWLEDGE REPOSITORY:
-   - Phase 1 (Houselisting & Housing Census): April to June 2026 (45-day active window per state/UT). 31 questions on housing construction, floor/wall/roof material, ownership, drinking water source, lighting, toilet type, drainage, kitchen/LPG, TV/radio, internet, vehicle (bicycle/scooter/car), and access to banking.
-   - Phase 2 (Population Enumeration): February 9 to 28, 2027 (Revision round: March 1-5, 2027). In snow-bound areas (J&K, Ladakh, Himachal, Uttarakhand), September 2026. 28 questions on individual demographics, relationship to head, age, gender, marital status, SC/ST social category, mother tongue, other known languages, literacy & education level, economic activity/occupation, migration reason & duration, disability, and fertility.
-   - Digital Self-Enumeration: Open 15-30 days prior to enumerator visits via Census Portal & Mobile App. Produces a 12-digit Census Reference ID and QR Code for instant 30-second enumerator validation.
-   - Privacy Law & Legal Shield: Section 15 of Census Act 1948 guarantees 100% individual confidentiality. Census records cannot be used as evidence in courts, cannot be shared with Income Tax, Police, or UIDAI, and are separate from NRC/voter lists.
-   - Toll-Free National Helpline: 1800-11-2027.
-   - Special Cases: Tenants/Renters are counted where they normally reside; Students/Hostelers counted at place of study; Migrants counted at usual place of residence (6+ months); Homeless persons enumerated on the night of February 28; NRIs/Foreigners staying 6+ months counted.`;
+CENSUS 2027 REFERENCE KNOWLEDGE (use ONLY when relevant to the user's question):
+- Phase 1 (Houselisting & Housing Census): April–June 2026 (45-day active window per State/UT). Covers house structure, ownership, drinking water, lighting, sanitation, drainage, kitchen/LPG, TV/radio, internet, vehicles, and banking access.
+- Phase 2 (Population Enumeration): Feb 9–28, 2027 (revision round: Mar 1–5, 2027). Snow-bound areas (J&K, Ladakh, Himachal Pradesh, Uttarakhand): September 2026. Covers age, gender, marital status, SC/ST category, mother tongue, literacy/education, occupation, migration, and disability.
+- Digital Self-Enumeration: Open 15–30 days prior to enumerator visits, producing a Reference ID & QR code for quick verification.
+- Privacy Guarantee: Section 15 of the Census Act, 1948 guarantees individual confidentiality — records cannot be used as evidence in courts or shared with police, tax authorities, or private entities. No bank OTP, PIN, PAN, or biometrics are collected.
+- Special Cases: Tenants/students/migrants are counted at their usual place of residence (6+ months); original physical documents are not required.
+- National Toll-Free Helpline: 1800-11-2027.`;
 
 export interface ChatResponsePayload {
   replyText: string;
@@ -61,133 +98,190 @@ export interface ChatResponsePayload {
   actionSteps?: string[];
   suggestedPrompts?: string[];
   detectedLanguage?: string;
+  topic?: 'general' | 'census';
 }
 
-export async function processCensusChat(userMessage: string, history: Array<{ role: string; text: string }> = []): Promise<ChatResponsePayload> {
+function isLikelyCensusQuery(text: string): boolean {
+  const lower = text.toLowerCase();
+  return /census|जनगणना|enumeration|houselisting|npr|nrc|secc|orgi|1800-11-2027|self-enum|enumerator|section 15/.test(lower);
+}
+
+const modelCooldownUntil = new Map<string, number>();
+
+function isDailyQuotaError(err: any): boolean {
+  const status = err?.status || err?.code;
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    (status === 429 || msg.includes('429') || msg.includes('resource_exhausted')) &&
+    (msg.includes('per day') ||
+      msg.includes('perday') ||
+      msg.includes('daily') ||
+      msg.includes('limit: 0') ||
+      msg.includes('quota exceeded'))
+  );
+}
+
+function parseRetryDelayMs(err: any): number {
+  const msg = String(err?.message || err || '');
+  const match = msg.match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
+  if (match) {
+    const hours = Number(match[1] || 0);
+    const mins = Number(match[2] || 0);
+    const secs = Number(match[3] || 0);
+    const totalMs = (hours * 3600 + mins * 60 + secs) * 1000;
+    if (totalMs > 0) {
+      return Math.min(totalMs, 24 * 60 * 60 * 1000);
+    }
+  }
+  return 60 * 60 * 1000;
+}
+
+export async function processCensusChat(
+  userMessage: string,
+  history: Array<{ role: string; text: string }> = [],
+  language: string = 'en'
+): Promise<ChatResponsePayload> {
   const ai = getGenAIClient();
 
-  if (ai) {
-    // Build conversation contents
-    const contents = [];
-    for (const h of history.slice(-6)) {
-      contents.push({
-        role: h.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: h.text }],
-      });
-    }
-    contents.push({
-      role: 'user',
-      parts: [{ text: userMessage }],
-    });
+  if (!ai) {
+    const err: any = new Error('AI service is not configured. Please check that GEMINI_API_KEY is set in Settings > Secrets.');
+    err.statusCode = 503;
+    throw err;
+  }
 
-    // Try primary model, then fallback model with quick backoff retry for transient 503 spikes
-    const candidateModels = ['gemini-3.7-flash', 'gemini-3.1-flash-lite'];
+  const targetLanguage = LANGUAGE_NAMES[language] || LANGUAGE_NAMES.en;
+  const languageDirective =
+    language === 'en'
+      ? `Selected dashboard language: English. Respond in English (unless the user explicitly asks for another language).`
+      : `Selected dashboard language: ${targetLanguage}. MANDATORY: Write your entire reply AND the 3 items inside the \`\`\`suggestions block in ${targetLanguage} using its native script, even if the user's question is written in English. Only use a different language if the user explicitly asks you to translate or reply in that language.`;
 
-    for (const modelName of candidateModels) {
-      let attempts = 0;
-      while (attempts < 2) {
-        try {
-          const response = await ai.models.generateContent({
-            model: modelName,
-            contents: contents,
-            config: {
-              systemInstruction: CENSUS_SYSTEM_INSTRUCTION,
-              temperature: 0.7,
-            },
-          });
+  const systemInstructionWithLang = `${CENSUS_SYSTEM_INSTRUCTION}\n\nACTIVE DASHBOARD LANGUAGE: ${targetLanguage}`;
 
-          const rawText = response.text || '';
-          if (rawText.trim()) {
-            return parseModelResponse(rawText, userMessage);
-          }
-          break;
-        } catch (err: any) {
-          attempts++;
-          const is503OrUnavailable = err?.message?.includes('503') || err?.message?.includes('high demand') || err?.status === 'UNAVAILABLE' || err?.code === 503;
-          if (is503OrUnavailable && attempts < 2) {
-            // Brief backoff before retry or switching model
-            await new Promise((res) => setTimeout(res, 600));
-            continue;
-          }
-          console.warn(`Model ${modelName} call failed (attempt ${attempts}):`, err?.message || err);
-          break; // move to candidate fallback model
+  const recentHistory = history.slice(-8);
+  const formattedInput =
+    recentHistory.length > 0
+      ? [
+          languageDirective,
+          'Conversation so far:',
+          ...recentHistory.map((h) => `${h.role === 'assistant' ? 'Assistant' : 'User'}: ${h.text}`),
+          `User: ${userMessage}`,
+          `Respond directly to the latest User message above. ${language === 'en' ? '' : `Remember: reply strictly in ${targetLanguage}.`}`.trim(),
+        ].join('\n\n')
+      : `${languageDirective}\n\nUser: ${userMessage}`;
+
+  // Prefer gemini-3.5-flash-lite first to avoid exhausting gemini-helium's low free-tier daily cap (20 req/day).
+  const candidateModels = ['gemini-3.5-flash-lite', 'gemini-helium'];
+  const now = Date.now();
+  const activeModels = candidateModels.filter((m) => (modelCooldownUntil.get(m) ?? 0) <= now);
+  const modelsToTry = activeModels.length > 0 ? activeModels : candidateModels;
+  let lastError: any = null;
+
+  for (const modelName of modelsToTry) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const interaction = await ai.interactions.create({
+          model: modelName,
+          input: formattedInput,
+          system_instruction: systemInstructionWithLang,
+          generation_config: {
+            thinking_level: modelName === 'gemini-helium' ? 'low' : 'minimal',
+          },
+          store: false,
+        });
+
+        const rawText = interaction.output_text || '';
+        if (rawText.trim()) {
+          return parseModelResponse(rawText, userMessage, language);
         }
+        lastError = new Error('Model returned an empty response.');
+        break;
+      } catch (err: any) {
+        lastError = err;
+        const status = err?.status || err?.code;
+        const msg = String(err?.message || err || '');
+
+        if (isDailyQuotaError(err)) {
+          const cooldownMs = parseRetryDelayMs(err);
+          modelCooldownUntil.set(modelName, Date.now() + cooldownMs);
+          break;
+        }
+
+        const isTransient =
+          status === 503 ||
+          status === 429 ||
+          status === 'UNAVAILABLE' ||
+          msg.includes('503') ||
+          msg.includes('high demand') ||
+          msg.includes('UNAVAILABLE') ||
+          msg.includes('timeout');
+
+        if (isTransient && attempt < 1) {
+          await new Promise((res) => setTimeout(res, 700 * (attempt + 1)));
+          continue;
+        }
+        console.warn(`Model ${modelName} failed (attempt ${attempt + 1}):`, msg);
+        break;
       }
     }
   }
 
-  // Fallback civic engine if API key is not yet set or during upstream capacity spikes
-  return generateCivicFallbackResponse(userMessage);
+  const isRateLimit =
+    lastError?.status === 429 ||
+    lastError?.code === 429 ||
+    String(lastError?.message || '').includes('429');
+  const finalErr: any = new Error(
+    isRateLimit
+      ? 'Daily AI rate limit reached on the current API key. Please wait for the quota to reset or upgrade to a billing-enabled key in Settings > Secrets.'
+      : lastError?.message || 'Unable to reach the AI service right now. Please try again shortly.'
+  );
+  finalErr.statusCode = isRateLimit ? 429 : 503;
+  throw finalErr;
 }
 
-function parseModelResponse(rawText: string, userMessage: string): ChatResponsePayload {
+function parseModelResponse(rawText: string, userMessage: string, language: string): ChatResponsePayload {
   let chartData: any = undefined;
+  let suggestedPrompts: string[] = [];
   let cleanText = rawText;
 
-  // Extract JSON chart block if present
-  const jsonRegex = /```json\s*([\s\S]*?)\s*```/;
-  const match = rawText.match(jsonRegex);
+  // Extract ```suggestions JSON array block if present
+  const suggestionsRegex = /```suggestions\s*([\s\S]*?)\s*```/i;
+  const suggMatch = cleanText.match(suggestionsRegex);
+  if (suggMatch && suggMatch[1]) {
+    try {
+      const parsed = JSON.parse(suggMatch[1]);
+      if (Array.isArray(parsed)) {
+        suggestedPrompts = parsed
+          .filter((item) => typeof item === 'string' && item.trim().length > 2)
+          .slice(0, 4);
+      }
+    } catch (e) {
+      console.warn('Failed to parse suggestions JSON from model output:', e);
+    }
+    cleanText = cleanText.replace(suggestionsRegex, '').trim();
+  }
+
+  // Extract ```json chart block if present
+  const jsonRegex = /```json\s*([\s\S]*?)\s*```/i;
+  const match = cleanText.match(jsonRegex);
   if (match && match[1]) {
     try {
       const parsed = JSON.parse(match[1]);
-      if (parsed && parsed.labels && parsed.datasets) {
+      if (parsed && Array.isArray(parsed.labels) && Array.isArray(parsed.datasets)) {
         chartData = parsed;
-        cleanText = rawText.replace(jsonRegex, '').trim();
+        cleanText = cleanText.replace(jsonRegex, '').trim();
       }
     } catch (e) {
       console.warn('Failed to parse chart JSON from model output:', e);
     }
   }
 
-  // Extract action steps if formatted with bullet points
-  const actionSteps: string[] = [];
-  const lines = cleanText.split('\n');
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith('- ') || trimmed.startsWith('* ') || /^\d+\.\s/.test(trimmed)) {
-      if (trimmed.length > 5 && trimmed.length < 180) {
-        actionSteps.push(trimmed.replace(/^[-*]\s+|\d+\.\s+/, ''));
-      }
-    }
-  }
-
   return {
     replyText: cleanText,
-    chartData: chartData,
-    actionSteps: actionSteps.length > 0 ? actionSteps.slice(0, 6) : undefined,
-    suggestedPrompts: generateDynamicSuggestions(userMessage)
+    chartData,
+    suggestedPrompts: suggestedPrompts.length > 0 ? suggestedPrompts : undefined,
+    detectedLanguage: language,
+    topic: isLikelyCensusQuery(userMessage) ? 'census' : 'general',
   };
-}
-
-function generateDynamicSuggestions(input: string): string[] {
-  const lower = input.toLowerCase();
-  if (lower.includes('schedule') || lower.includes('date') || lower.includes('timeline') || lower.includes('तारीख')) {
-    return [
-      'What is the schedule for Maharashtra?',
-      'How to do digital self-enumeration?',
-      'Is census data shared with tax authorities?'
-    ];
-  }
-  if (lower.includes('phase 1') || lower.includes('houselisting') || lower.includes('amenities')) {
-    return [
-      'What questions are asked in Phase 1?',
-      'How do I record drinking water and LPG?',
-      'What documents do I need to keep ready?'
-    ];
-  }
-  if (lower.includes('privacy') || lower.includes('rumor') || lower.includes('bank') || lower.includes('nrc') || lower.includes('citizenship')) {
-    return [
-      'What is Census Act Section 15?',
-      'Will enumerators ask for bank account PIN?',
-      'Show demographic trends for India 2027'
-    ];
-  }
-  return [
-    'Check census schedule for my state',
-    'Start Phase 1 self-enumeration guide',
-    'Show projected 2027 population & literacy stats',
-    'Fact-check common rumors'
-  ];
 }
 
 function generateCivicFallbackResponse(userMessage: string): ChatResponsePayload {
@@ -441,46 +535,116 @@ Feel free to ask me any specific question in English, हिन्दी, मर
 }
 
 /**
- * Transcribe recorded audio voice clips using Gemini Multimodal Audio
+ * Transcribe recorded audio voice clips using Gemini 3.5 Transcribe (Interactions API, v1beta)
  */
 export async function transcribeAudio(
   base64Audio: string,
-  mimeType: string = 'audio/webm'
+  mimeType: string = 'audio/webm',
+  language?: string
 ): Promise<{ transcript: string }> {
-  const ai = getGenAIClient();
-  if (!ai) {
-    throw new Error('Gemini AI service is not initialized on server.');
+  const audioAi = getAudioGenAIClient();
+  if (!audioAi) {
+    const err: any = new Error('Voice transcription service is not configured. Please check GEMINI_API_KEY in Settings > Secrets.');
+    err.statusCode = 503;
+    throw err;
   }
 
-  // Clean base64 string if data URI header exists
-  const cleanBase64 = base64Audio.replace(/^data:audio\/[a-zA-Z0-9.-]+;base64,/, '');
+  // Robustly strip any data URL prefix (including parameters like ;codecs=opus) and whitespace
+  let cleanBase64 = base64Audio.trim();
+  const base64MarkerIndex = cleanBase64.indexOf(';base64,');
+  if (cleanBase64.startsWith('data:') && base64MarkerIndex !== -1) {
+    cleanBase64 = cleanBase64.slice(base64MarkerIndex + ';base64,'.length);
+  } else {
+    cleanBase64 = cleanBase64.replace(/^data:[^,]*,/i, '');
+  }
+  cleanBase64 = cleanBase64.replace(/\s+/g, '');
 
-  try {
-    const audioPart = {
-      inlineData: {
-        mimeType: (mimeType && mimeType.split(';')[0]) || 'audio/webm',
-        data: cleanBase64,
-      },
-    };
+  if (!cleanBase64) {
+    const err: any = new Error('Audio clip was empty. Please try speaking again.');
+    err.statusCode = 400;
+    throw err;
+  }
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.7-flash',
-      contents: {
-        parts: [
-          audioPart,
+  // Normalize URL-safe base64 and ensure valid base64 padding
+  cleanBase64 = cleanBase64.replace(/-/g, '+').replace(/_/g, '/');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64)) {
+    const err: any = new Error('Audio data format is invalid. Please try recording again.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (cleanBase64.length % 4 === 1) {
+    const err: any = new Error('Audio recording was incomplete. Please try speaking again.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (cleanBase64.length % 4 !== 0) {
+    cleanBase64 = cleanBase64.padEnd(cleanBase64.length + (4 - (cleanBase64.length % 4)), '=');
+  }
+
+  const normalizedMime = ((mimeType && mimeType.split(';')[0]) || 'audio/webm').trim().toLowerCase();
+  const targetLangName = language && LANGUAGE_NAMES[language] ? LANGUAGE_NAMES[language] : '';
+  const instruction = targetLangName
+    ? `Transcribe this spoken audio accurately into plain text in its spoken language (preferred dashboard language: ${targetLangName}). Return only the transcribed text with no quotes or commentary.`
+    : 'Transcribe this spoken audio accurately into plain text in its original spoken language. Return only the transcribed text with no quotes or commentary.';
+
+  let lastError: any = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const interaction = await audioAi.interactions.create({
+        model: 'gemini-3.5-transcribe',
+        input: [
           {
-            text: 'You are an accurate voice transcription system for Indian Digital Census 2027. Transcribe the spoken audio verbatim in its original spoken language (such as English, Hindi, Bengali, Marathi, Tamil, Telugu, Gujarati, Kannada, Malayalam, Odia, Punjabi, Assamese, Urdu, etc.). Return ONLY the transcribed text. Do not add quotes, commentary, or pleasantries.',
+            type: 'audio',
+            mime_type: normalizedMime,
+            data: cleanBase64,
+          },
+          {
+            type: 'text',
+            text: instruction,
           },
         ],
-      },
-    });
+        store: false,
+      });
 
-    const transcript = (response.text || '').trim();
-    return { transcript };
-  } catch (err: any) {
-    console.error('Audio transcription error in Gemini service:', err);
-    throw new Error(err.message || 'Failed to transcribe audio clip');
+      const transcript = (interaction.output_text || '').trim();
+      return { transcript };
+    } catch (err: any) {
+      lastError = err;
+      const status = err?.status || err?.code;
+      const msg = String(err?.message || err || '');
+
+      if (isDailyQuotaError(err)) {
+        console.warn('Audio transcription daily quota reached:', msg);
+        break;
+      }
+
+      const isTransient =
+        status === 503 ||
+        status === 429 ||
+        msg.includes('503') ||
+        msg.includes('high demand') ||
+        msg.includes('UNAVAILABLE');
+
+      if (isTransient && attempt < 1) {
+        await new Promise((res) => setTimeout(res, 700));
+        continue;
+      }
+      console.error('Audio transcription error in Gemini service:', msg);
+      break;
+    }
   }
+
+  const isRateLimit =
+    lastError?.status === 429 ||
+    lastError?.code === 429 ||
+    String(lastError?.message || '').includes('429');
+  const finalErr: any = new Error(
+    isRateLimit
+      ? 'Daily voice transcription rate limit reached. Please wait for the quota to reset or upgrade your API key in Settings > Secrets.'
+      : lastError?.message || 'Failed to transcribe audio clip.'
+  );
+  finalErr.statusCode = isRateLimit ? 429 : 502;
+  throw finalErr;
 }
 
 /**

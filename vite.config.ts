@@ -3,7 +3,14 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig, Plugin } from 'vite';
 import dotenv from 'dotenv';
-import { handleChatApi, handleSchedulesApi, handleMythCheckApi, handleStatsApi } from './src/server/apiRouter';
+import { 
+  handleChatApi, 
+  handleSchedulesApi, 
+  handleMythCheckApi, 
+  handleStatsApi,
+  handleTranscribeApi,
+  handleTtsApi 
+} from './src/server/apiRouter';
 
 dotenv.config();
 
@@ -63,6 +70,10 @@ function routeApi(pathname: string, req: any, res: any, next: any) {
     handleMythCheckApi(req, res);
   } else if (pathname === '/api/stats') {
     handleStatsApi(req, res);
+  } else if (pathname === '/api/transcribe' && req.method === 'POST') {
+    handleTranscribeApi(req, res);
+  } else if (pathname === '/api/tts' && req.method === 'POST') {
+    handleTtsApi(req, res);
   } else if (pathname === '/api/health') {
     res.json({ status: 'ok', service: 'CensusMitra AI Vite Dev API' });
   } else {
