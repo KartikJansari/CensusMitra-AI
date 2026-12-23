@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
-import { processCensusChat, transcribeAudio, generateSpeechAudio } from './geminiService';
-import { ALL_STATES_SCHEDULES, MYTH_BUSTER_DATABASE, DEMOGRAPHIC_STATS_2027 } from '../data/censusData';
-import { sanitizeInput } from '../utils/securityAndValidation';
+import { processCensusChat, transcribeAudio, generateSpeechAudio } from './geminiService.js';
+import { ALL_STATES_SCHEDULES, MYTH_BUSTER_DATABASE, DEMOGRAPHIC_STATS_2027 } from '../data/censusData.js';
+import { sanitizeInput } from '../utils/securityAndValidation.js';
 
 export async function handleChatApi(req: Request, res: Response) {
   try {

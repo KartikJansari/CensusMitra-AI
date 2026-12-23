@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { ALL_STATES_SCHEDULES, MYTH_BUSTER_DATABASE, DEMOGRAPHIC_STATS_2027 } from '../data/censusData';
+import { ALL_STATES_SCHEDULES, MYTH_BUSTER_DATABASE, DEMOGRAPHIC_STATS_2027 } from '../data/censusData.js';
 
 let aiClient: GoogleGenAI | null = null;
 let audioAiClient: GoogleGenAI | null = null;
